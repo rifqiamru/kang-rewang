@@ -9,6 +9,8 @@
   # Repo ini juga berisi landing page Next.js di root. Netlify bisa memasang
   # plugin Next.js otomatis; aplikasi ini bukan Next.js, jadi plugin dilewati.
   NETLIFY_NEXT_PLUGIN_SKIP = "true"
+  # URL publik Neon Auth/Data API; tidak mengandung kredensial database.
+  NEON_URL = "https://ep-wandering-cell-bs8i0y1u.c-7.ap-southeast-1.aws.neon.tech/kang_rewang"
 
 [[headers]]
   for = "/*"
