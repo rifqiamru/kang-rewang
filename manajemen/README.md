@@ -176,3 +176,26 @@ Supabase asli, dan membuka aplikasi WhatsApp dari tombol *Bagikan*.
 - Hanya **draft nota** yang bisa dibuat saat offline; pengeluaran & perubahan lain butuh koneksi.
 - CSV memakai pemisah koma + BOM UTF-8. Jika Excel berbahasa Indonesia menampilkan semua dalam satu
   kolom, buka lewat **Data → From Text/CSV** dan pilih pemisah *Comma*, atau buka di Google Sheets.
+
+## Migrasi Neon (staging)
+
+Neon tersedia sebagai backend alternatif secara opt-in. Supabase tetap menjadi
+default bila `NEON_URL` kosong. Jangan mengaktifkan Neon di produksi sebelum
+data, autentikasi pemilik, dan RLS sudah diuji.
+
+1. Buat proyek Neon dengan versi PostgreSQL yang cocok dan aktifkan Managed
+   Better Auth serta Data API **tanpa default grants**. Nonaktifkan sign-up publik.
+2. Terapkan `neon/schema.sql` sekali pada database baru. Jangan menyalin password
+   hash Supabase. Buat pengguna Neon yang sesuai dan petakan ID profil pemilik
+   secara administratif; tidak ada pemberian hak pemilik untuk pengguna pertama.
+3. Salin data sumber (master, settings, counter, order, item, pengeluaran) dengan
+   UUID dan timestamp asli, verifikasi jumlah baris dan total transaksi. Terapkan
+   `neon/finalize.sql` hanya setelah data masuk, lalu uji akses pemilik vs anonim.
+4. Konfigurasikan origin Netlify pada Neon Auth. Untuk preview, atur `NEON_URL`
+   ke URL HTTPS publik Neon dengan nama database, bukan connection string berpassword.
+   `npm ci && npm run build` menghasilkan bundle SDK lokal; tidak perlu CDN eksternal.
+5. Pemilik perlu set password baru memakai OTP email. Verifikasi login, pemulihan
+   password, simpan nota, laporan, logout, dan pemulihan sesi sebelum cutover.
+6. Saat cutover, hentikan input sementara, salin perubahan terakhir, validasi lagi
+   dan deploy. Jangan menjalankan dua backend untuk menulis transaksi secara bersamaan.
+   Perubahan kembali ke Supabase setelah transaksi baru masuk memerlukan sinkronisasi data.
