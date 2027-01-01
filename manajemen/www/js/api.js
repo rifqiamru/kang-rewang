@@ -3,9 +3,12 @@
 import { mergeSettings } from './lib/templates.js';
 
 let sb = null;
+let neonAuth = null;
+export function isNeon() { return Boolean(window.KR_CONFIG?.NEON_URL); }
 
 export function isConfigured() {
   const c = window.KR_CONFIG || {};
+  if (isNeon()) return Boolean(window.KRNeon?.createClient);
   return Boolean(c.SUPABASE_URL && c.SUPABASE_ANON_KEY && window.supabase?.createClient);
 }
 
@@ -31,6 +34,10 @@ async function memoryLock(name, _acquireTimeout, fn) {
 export function init() {
   if (sb) return sb;
   const c = window.KR_CONFIG;
+  if (isNeon()) {
+    sb = window.KRNeon.createClient(c.NEON_URL);
+    return sb;
+  }
   sb = window.supabase.createClient(c.SUPABASE_URL, c.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, lock: memoryLock },
   });
@@ -102,10 +109,23 @@ export async function signIn(email, password) {
 export async function signOut() {
   await init().auth.signOut();
 }
+function getNeonAuth() {
+  const { auth } = window.KRNeon.defaultDeriveNeonUrls(window.KR_CONFIG.NEON_URL);
+  return neonAuth ||= window.KRNeon.createAuthClient(auth);
+}
 export async function resetPassword(email) {
+  if (isNeon()) {
+    try { return await getNeonAuth().emailOtp.sendVerificationOtp({ email, type: 'forget-password' }); }
+    catch (e) { throw friendlyError(e); }
+  }
   return run(init().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
 }
-export async function updatePassword(password) {
+export async function updatePassword(password, email, otp) {
+  if (isNeon()) {
+    if (!email || !otp) throw new ApiError('Gunakan kode OTP email untuk mengganti password.');
+    try { return await getNeonAuth().emailOtp.resetPassword({ email, otp, password }); }
+    catch (e) { throw friendlyError(e); }
+  }
   return run(init().auth.updateUser({ password }));
 }
 export async function getProfile() {
